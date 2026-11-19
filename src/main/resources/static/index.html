@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TOTP Authenticator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔐</text></svg>">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="aurora aurora-one"></div>
+  <div class="aurora aurora-two"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="5" y="10" width="14" height="10" rx="2.5"/>
+          <path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+          <circle cx="12" cy="15" r="1.4" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div>
+        <h1>TOTP Authenticator</h1>
+        <p class="brand-sub">RFC 6238 · encrypted secrets · replay-safe verification</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="connection-pill" class="pill pill-muted"><span class="dot"></span> Connecting</span>
+      <button id="settings-button" class="icon-button" title="API settings" aria-label="API settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.98 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.62 15a1.7 1.7 0 0 0-1.55-1.03H3v-4h.07A1.7 1.7 0 0 0 4.62 8.94a1.7 1.7 0 0 0-.34-1.87L4.22 7l2.83-2.83.06.06a1.7 1.7 0 0 0 1.87.34A1.7 1.7 0 0 0 10.01 3H10V3h4v.07a1.7 1.7 0 0 0 1.03 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06L19.79 7l-.06.06a1.7 1.7 0 0 0-.34 1.87A1.7 1.7 0 0 0 20.93 10H21v4h-.07A1.7 1.7 0 0 0 19.4 15Z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel enroll-panel" aria-labelledby="enroll-title">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">New account</p>
+          <h2 id="enroll-title">Enroll an authenticator</h2>
+        </div>
+        <span class="step-badge">01</span>
+      </div>
+      <p class="muted">Create a secret, scan the QR code with your authenticator app, then verify the first code to activate the account.</p>
+      <form id="enroll-form" class="stack" novalidate>
+        <label class="field">
+          <span>Account name</span>
+          <input id="name-input" name="name" maxlength="100" placeholder="alice@example.com" required autocomplete="off">
+        </label>
+        <label class="field">
+          <span>Issuer <small>optional</small></span>
+          <input id="issuer-input" name="issuer" maxlength="100" placeholder="GitHub" autocomplete="off">
+        </label>
+        <div class="field-grid">
+          <label class="field">
+            <span>Algorithm</span>
+            <select id="algorithm-input">
+              <option value="SHA1">SHA-1</option>
+              <option value="SHA256">SHA-256</option>
+              <option value="SHA512">SHA-512</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Digits</span>
+            <select id="digits-input">
+              <option value="6">6 digits</option>
+              <option value="8">8 digits</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Period</span>
+            <select id="period-input">
+              <option value="30">30 seconds</option>
+              <option value="60">60 seconds</option>
+            </select>
+          </label>
+        </div>
+        <p id="enroll-error" class="form-error" role="alert" hidden></p>
+        <button type="submit" class="button button-primary" id="enroll-button">
+          <span>Generate secret & QR code</span>
+        </button>
+      </form>
+    </section>
+
+    <section class="accounts-section" aria-labelledby="accounts-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Your vault</p>
+          <h2 id="accounts-title">Accounts</h2>
+        </div>
+        <div class="section-actions">
+          <span id="account-count" class="count-badge">0</span>
+          <button id="refresh-button" class="icon-button" title="Refresh accounts" aria-label="Refresh accounts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M20 6v5h-5"/><path d="M4 18v-5h5"/>
+              <path d="M6.1 9a7 7 0 0 1 11.3-2.2L20 11M4 13l2.6 4.2A7 7 0 0 0 17.9 15"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div id="empty-state" class="empty-state">
+        <div class="empty-icon" aria-hidden="true">001 234</div>
+        <h3>No accounts yet</h3>
+        <p>Enroll your first account on the left. A fresh six-digit code will appear here every 30 seconds.</p>
+      </div>
+      <div id="accounts-list" class="accounts-list" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Secrets are encrypted at rest. OTPs are never written to logs.</span>
+    <a href="/actuator/health" target="_blank" rel="noreferrer">Service health</a>
+  </footer>
+
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button id="modal-close" class="modal-close" aria-label="Close">×</button>
+      <div id="modal-content"></div>
+    </div>
+  </div>
+
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <template id="account-template">
+    <article class="account-card">
+      <div class="account-head">
+        <div class="account-identity">
+          <div class="account-avatar" aria-hidden="true"></div>
+          <div class="account-copy">
+            <h3 class="account-name"></h3>
+            <p class="account-issuer"></p>
+          </div>
+        </div>
+        <div class="account-actions">
+          <span class="pill status-pill"></span>
+          <button class="icon-button delete-button" title="Delete account" aria-label="Delete account">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13h10l1-13M10 11v5M14 11v5"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="code-display">
+        <div class="code-value" data-code>--- ---</div>
+        <div class="timer-block">
+          <span class="timer-label"><span data-seconds>30</span>s</span>
+          <div class="timer-track"><div class="timer-fill" data-progress></div></div>
+        </div>
+      </div>
+
+      <form class="verify-form" novalidate>
+        <label class="verify-input-wrap">
+          <span class="sr-only">OTP code</span>
+          <input class="verify-input" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter code to verify" maxlength="9">
+        </label>
+        <button type="submit" class="button button-secondary verify-button">Verify</button>
+      </form>
+      <p class="verify-result" hidden></p>
+    </article>
+  </template>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
